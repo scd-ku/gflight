@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "GFlight BLE",
+  "description": "GRAVITY FLIGHT 専用の Crazyflie 2.1 接続拡張（実機検証用）",
+  "version": "0.2.0",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://scd-ku.github.io/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": false
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://scd-ku.github.io/gflight/",
+        "https://scd-ku.github.io/gflight/index.html"
+      ],
+      "all_frames": false,
+      "run_at": "document_end",
+      "js": [
+        "isolated.js"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "adapter.js"
+      ],
+      "matches": [
+        "https://scd-ku.github.io/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

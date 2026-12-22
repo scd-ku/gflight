@@ -7286,6 +7286,13 @@ html[data-theme='glass'] #fileDialog {
   overflow-wrap: anywhere;
   letter-spacing: 0;
 }
+#appleLink [hidden] { display:none !important }
+#appleLink #openGFlight {
+  display:flex; align-items:center; justify-content:center; margin:8px 0;
+  min-height:44px; text-decoration:none; font-size:14px; color:white;
+}
+html[data-theme="dark"] #appleLink #openGFlight { color:#14214b }
+#appleLink p { margin:6px 0 }
 #appleLink summary {
   font-weight: 650;
   cursor: pointer;
@@ -7705,7 +7712,7 @@ html[data-theme] .shell footer {
         <path stroke="none" fill="currentColor" d="M5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5zM14 14h5v3h-2v2h-3zM20 14h2v2h-2zM20 18h2v4h-4v-2h2zM14 20h2v2h-2z"/>
       </svg>
     </button>
-    <div class="brand">GRAVITY <strong>FLIGHT</strong></div></div><p>ドローンによる重力可変実験 &nbsp; / &nbsp; Crazyflie 2.1<br><span style="font:11px var(--mono);color:#a9b9c9">v3.42</span></p></div><div class="connection-pill"><span id="lamp" class="lamp"></span><span id="connectionLabel">未接続</span></div></header>
+    <div class="brand">GRAVITY <strong>FLIGHT</strong></div></div><p>ドローンによる重力可変実験 &nbsp; / &nbsp; Crazyflie 2.1<br><span style="font:11px var(--mono);color:#a9b9c9">v3.43</span></p></div><div class="connection-pill"><span id="lamp" class="lamp"></span><span id="connectionLabel">未接続</span></div></header>
 <div class="mission-intro"><p><strong>観測する。記録する。考察する。</strong>　ドローンの運動から、体に感じる重力と大気の変化を調べよう。</p><span class="unit-tag">EARTH / SPACE SCIENCE</span></div>
 <div class="main">
 <div class="column">
@@ -7715,18 +7722,25 @@ html[data-theme] .shell footer {
 <div class="status-info" id="scanStatus" aria-live="polite">Crazyflieを起動し、Bluetoothをオンにしてください。</div>
 <div id="appleLink" hidden>
  <div id="iosState" role="status"></div>
+ <div id="iosHandoff" hidden>
+  <a class="btn mainbtn wide" id="openGFlight" href="scdkugflightble://lab">GFlight BLE で開く ↗</a>
+  <p id="handoffHint" role="status">インストール済みの端末で使えます。設定や記録は引き継がれません。</p>
+ </div>
  <details id="iosDetails">
-  <summary>Safari の接続設定</summary>
-  <ol>
-   <li>iOS・iPadOS 18 以降で <a href="https://beacio.com/setup" target="_blank" rel="noopener noreferrer">beacio を入手</a>。</li>
-   <li>「設定」→「アプリ」→「Safari」→「機能拡張」で beacio を有効にします。</li>
-   <li>このページを HTTPS で Safari の通常タブに開き、サイトへのアクセスを許可します。必要ならページメニュー → beacio → Enable Web Bluetooth を選び、再読み込みします。</li>
-   <li>「接続」をタップし、対象の Crazyflie を選択します。Bluetooth の許可を求められたら内容を確認してください。</li>
-  </ol>
+  <summary id="iosSummary">iPhone・iPad の接続方法</summary>
+  <div id="iosGuide">
+   <p>iOS・iPadOS 18 以降で、専用アプリを事前にインストールしてください。</p>
+   <ol>
+    <li>Safari で直接つなぐ場合は「設定」→「アプリ」→「Safari」→「機能拡張」で GFlight BLE をオンにします。</li>
+    <li>ほかの Bluetooth 拡張をオフにし、<b>scd-ku.github.io</b> だけを許可します。</li>
+    <li>Safari の通常タブで <a href="https://scd-ku.github.io/gflight/">実験ページ</a> を開き直し、「接続」をタップします。</li>
+   </ol>
+   <p>学校の端末は管理者にご相談ください。<a href="https://github.com/scd-ku/gflight/tree/main/ios" target="_blank" rel="noopener noreferrer">導入手順とソース</a>（署名・実機検証が必要）</p>
+  </div>
   <button class="btn compact" type="button" id="iosCheck">接続環境を再確認</button>
   <div id="iosStats"></div>
  </details>
- <p id="iosTip">前面のタブで使用してください。まずプロペラを外し、通信と停止を確認してください。</p>
+ <p id="iosTip" hidden>試作版です。飛行には使わず、プロペラを外して試験してください。</p>
 </div>
 <div class="notice note-blue">公式iOSアプリと同じBLEサービス（0201）を使用。短い操縦指令はCRTP特性（0202）へ直接送信します。Crazyradio USBには接続しません。</div>
 <p class="minor" id="deviceInfo">スキャンしても機体が出ない場合、Crazyradioを使った後は機体の電源を入れ直してください。</p>
@@ -9407,12 +9421,20 @@ html[data-theme] .shell footer {
     wake: null,
     waiting: false,
   };
+  // On Apple mobile devices only GFlight BLE is an accepted transport.
+  // The companion app loads this exact HTML locally and supplies the same adapter.
+  const appleChrome43 = ios41 && /CriOS\//i.test(navigator.userAgent);
+  const labURL43 = /^https:\/\/scd-ku\.github\.io\/gflight\/(index\.html)?$/;
+  function app43() {
+    return ios41 && location.protocol === 'file:' && navigator.bluetooth?.gflightMode === 'app';
+  }
   function bleAvailable41() {
-    return (
-      window.isSecureContext &&
-      (!ios41 || location.protocol === 'https:') &&
-      typeof navigator.bluetooth?.requestDevice === 'function'
-    );
+    const bt = navigator.bluetooth;
+    if (typeof bt?.requestDevice !== 'function') return false;
+    if (!ios41) return window.isSecureContext;
+    if (bt.gflightVersion !== '0.2.0' || window.top !== window.self) return false;
+    return app43() || (!appleChrome43 && window.isSecureContext && labURL43.test(location.href) &&
+      bt.gflightMode === 'safari');
   }
   function text41(id, value) {
     const el = $(id);
@@ -9424,43 +9446,48 @@ html[data-theme] .shell footer {
     $('connect').disabled = $('scanAll').disabled = !ok || scanBusy || connected || demo;
     $('demo').disabled = scanBusy;
     if (!ios41) {
+      if (ok && !connected && !demo && !scanBusy && !$('scanStatus').dataset.initial43) {
+        $('scanStatus').dataset.initial43 = '1';
+        text41('scanStatus','Web Bluetooth で直接接続します。機体の電源と Bluetooth をオンにしてください。');
+      }
       if (!ok)
         text41(
           'scanStatus',
           window.isSecureContext
-            ? 'Web Bluetooth 非対応です。対応するブラウザを使用してください。'
+            ? 'Web Bluetooth に対応した Chrome で開いてください。'
             : 'Bluetooth には HTTPS が必要です。',
         );
       return;
     }
     $('appleLink').hidden = false;
-    if (!ok && !isConnected() && !scanBusy)
-      text41(
-        'scanStatus',
-        !https
-          ? '実機接続には HTTPS 配信が必要です。'
-          : 'Safari の機能拡張を確認してください。デモや記録の再生は利用できます。',
-      );
-    if (
-      ok &&
-      !isConnected() &&
-      !scanBusy &&
-      /実機接続には|機能拡張を確認/.test($('scanStatus').textContent)
-    )
-      text41('scanStatus', '「接続」をタップして機体を選択してください。');
+    const pending = !ok && !isConnected() && !scanBusy && !demo;
+    $('iosHandoff').hidden = !pending || app43();
+    $('iosGuide').hidden = app43();
+    $('scanAll').hidden = true;
+    $('scanAll').style.display = 'none';
+    text41('iosSummary', ok ? '接続情報' : '導入方法・接続設定');
+    if (pending) {
+      const detail = appleChrome43
+        ? 'iOS 版 Chrome では専用アプリに切り替えます。'
+        : !https ? 'Safari での実機接続には HTTPS が必要です。'
+        : !labURL43.test(location.href) ? 'Safari の専用拡張は公式の実験ページで使用できます。'
+        : navigator.bluetooth?.requestDevice ? 'ほかの Bluetooth 拡張をオフにし、GFlight BLE 0.2.0 を有効にしてください。'
+        : 'Safari 拡張を有効にするか、専用アプリで開いてください。';
+      text41('scanStatus', detail + 'デモと記録の再生はこのまま使えます。');
+    }
     if (ok && !$('appleLink').dataset.ready) {
+      if (!isConnected() && !scanBusy) text41('scanStatus','「接続」をタップして機体を選択してください。');
       $('iosDetails').open = false;
       $('appleLink').dataset.ready = '1';
     }
-    if (!ok && !$('appleLink').dataset.seen) $('iosDetails').open = true;
-    $('appleLink').dataset.seen = '1';
+    if (!ok) delete $('appleLink').dataset.ready;
     renderApple41();
   }
   function report41() {
     const s = iosLink41;
     return [
-      location.protocol === 'https:' ? 'HTTPS' : 'HTTPS 未使用',
-      bleAvailable41() ? 'Web Bluetooth 検出' : 'Web Bluetooth 未検出',
+      app43() ? 'アプリ内' : location.protocol === 'https:' ? 'HTTPS' : 'HTTPS 未使用',
+      bleAvailable41() ? 'GFlight BLE 0.2.0' : 'GFlight BLE 未接続',
       s.stage,
       connected
         ? '書込 ' +
@@ -9487,9 +9514,10 @@ html[data-theme] .shell footer {
           ? s.issue ||
             (telemetryState === 'streaming' && latestSample ? '機体ログ受信中' : '機体ログを確認中')
           : ok
-            ? 'Web Bluetooth を検出'
-            : '接続設定が必要です';
-    text41('iosState', status);
+            ? app43() ? 'GFlight BLE · アプリ' : 'GFlight BLE · Safari 拡張'
+            : appleChrome43 ? '実機接続はアプリで' : '実機接続の準備';
+    text41('iosState', status + (connected && !demo ? (device?.gflightControl ? ' · 動作試験' : ' · 計測専用') : ''));
+    $('iosHandoff').hidden = ok || ongoing || scanBusy || connected || demo || app43();
     $('iosState').dataset.ok = String(ok && !s.issue);
     text41('iosStats', report41());
     $('iosCheck').disabled = scanBusy || ongoing;
@@ -9561,7 +9589,8 @@ html[data-theme] .shell footer {
   }
   function appGate41() {
     if (!ios41 || demo || !connected) return '';
-    if (document.hidden) return 'Safari を前面にしてください';
+    if (document.hidden) return '実験画面を前面にしてください';
+    if (!device?.gflightControl) return '計測専用です。「観測のみ」を選択してください';
     if (!bleAvailable41() || !device?.gatt?.connected) return 'Bluetooth 接続を確認してください';
     if (iosLink41.issue) return iosLink41.issue;
     if (
@@ -9578,7 +9607,7 @@ html[data-theme] .shell footer {
       if (!ios41 || !valid()) return;
       const n = Number(ev.detail?.lostCount);
       iosLink41.lost += Number.isSafeInteger(n) && n > 0 ? n : 1;
-      notifyGap41('Safari 拡張が通知欠落を報告しました');
+      notifyGap41('GFlight BLE が通知欠落を報告しました');
     };
     const update = (ev) => {
       if (!valid()) return;
@@ -9600,13 +9629,13 @@ html[data-theme] .shell footer {
       receive(ev);
     };
     ch.addEventListener('characteristicvaluechanged', update);
-    if (ios41) ch.addEventListener('beacio:overflow', gap);
+    if (ios41) ch.addEventListener('gflight:overflow', gap);
     try {
       await ch.startNotifications();
       if (!valid()) throw Error('通知開始中に接続が切れました');
     } catch (err) {
       ch.removeEventListener('characteristicvaluechanged', update);
-      if (ios41) ch.removeEventListener('beacio:overflow', gap);
+      if (ios41) ch.removeEventListener('gflight:overflow', gap);
       throw err;
     }
   }
@@ -9614,9 +9643,9 @@ html[data-theme] .shell footer {
     const m = String(err?.message || err);
     if (!ios41) return m;
     if (/not enabled Web Bluetooth|activation timed out|reload this page/i.test(m))
-      return 'Safari のページメニューで beacio → Enable Web Bluetooth を選び、ページを再読み込みしてください。';
+      return 'GFlight BLE の設定を確認して再度開いてください。';
     if (err?.name === 'SecurityError' || err?.name === 'NotAllowedError')
-      return 'Safari でこのサイトの機能拡張と Bluetooth の許可を確認し、再度「接続」をタップしてください。';
+      return 'GFlight BLE の Bluetooth 利用許可を確認し、再度「接続」をタップしてください。';
     if (err?.name === 'NotFoundError' && iosLink41.stage === '機体を選択')
       return '機体が選択されませんでした。電源と他端末の接続を確認し、再度「接続」をタップしてください。';
     return (iosLink41.stage ? iosLink41.stage + ' ／ ' : '') + m;
@@ -9707,6 +9736,14 @@ html[data-theme] .shell footer {
       { passive: true },
     );
     $('iosCheck').onclick = checkPlatform41;
+    $('openGFlight').onclick = (event) => {
+      if (!event.isTrusted || scanBusy || connected || demo || experimentBusy() || armed) {
+        event.preventDefault();
+        return;
+      }
+      text41('handoffHint','開かない場合はホーム画面から GFlight BLE を起動してください。未導入の場合は下の手順をご確認ください。');
+      $('iosDetails').open = true;
+    };
     for (const name of ['pageshow', 'focus']) window.addEventListener(name, checkPlatform41);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -9770,6 +9807,11 @@ html[data-theme] .shell footer {
           return;
       }
       device = chosen;
+      if (ios41 && !chosen.gflightControl && $('experimentMode').value !== 'observe') {
+        $('experimentMode').value = 'observe';
+        $('experimentMode').dispatchEvent(new Event('change'));
+        clearGate41();
+      }
       iosLink41.stage = 'GATT 接続';
       chosen.addEventListener(
         'gattserverdisconnected',
@@ -14727,7 +14769,7 @@ html[data-theme] .shell footer {
   }
   $('saveDiag').addEventListener('click', () => {
     const text = [
-      'GRAVITY FLIGHT v3.42 (LIVE core v3.10)',
+      'GRAVITY FLIGHT v3.43 (LIVE core v3.10)',
       $('scanStatus').textContent,
       $('telemetryStatus').textContent,
       $('bleDiag').textContent,
@@ -15337,7 +15379,7 @@ html[data-theme] .shell footer {
   updateJoyLabels();
   draw();
   log(
-    'GRAVITY FLIGHT v3.42 起動。実機診断に基づく旧nRF受信長対応・GATT直列化（PWM uint16 / acc FP16）。',
+    'GRAVITY FLIGHT v3.43 起動。実機診断に基づく旧nRF受信長対応・GATT直列化（PWM uint16 / acc FP16）。',
   );
   // QR SHARE — keep the stop controls accessible during experiments and manual flight.
   function shareBlocked() {
@@ -16698,7 +16740,7 @@ html[data-theme] .shell footer {
   const sub = document.createElement('span');
   sub.textContent = '重力実験 / Crazyflie 2.1';
   const ver = document.createElement('span');
-  ver.textContent = 'v3.42';
+  ver.textContent = 'v3.43';
   meta.append(sub, ver);
   subtitle.remove();
   brand.append(meta);
